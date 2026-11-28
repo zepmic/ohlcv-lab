@@ -71,6 +71,22 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `rsi(candles, period)` computes the relative strength index of closing prices using Wilder's smoothing method. It returns a list of the same length as `candles`; the first `period` entries are `None` because at least `period` price changes are needed to seed the average gain and loss, after which each value is smoothed with the next price change.
 
+## Aave risk
+
+A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.
+
+`ohlcv_lab.aave` has the math. `utilization(total_supplied, total_borrowed)` is the borrowed share of a pool. `borrow_rate(u, model)` and `supply_rate(u, model)` follow the two slope rate model of a `RateModel` (base rate, slope 1, slope 2, optimal utilization, reserve factor). `health_factor(position, reserves)` is the sum of collateral times liquidation threshold divided by debt, and a position below 1 can be liquidated. `liquidation_price(position, reserves, symbol)` gives the price of one collateral asset at which the health factor hits 1.
+
+`ohlcv_lab.subgraph` loads `Reserve` and `Position` objects from an Aave v3 subgraph. Set `AAVE_SUBGRAPH_URL` to the endpoint, which needs an API key from The Graph. `fetch_reserves()` returns the reserves by symbol and `fetch_positions(max_users)` returns a sample of borrowers. The field names follow the Aave v3 subgraph schema, but I have not run this against a live endpoint yet.
+
+`ohlcv_lab.stress` revalues positions after a price fall. `stress_test(positions, reserves, ["WETH", "wstETH"], 0.30)` cuts those prices by 30 % and returns how many positions can be liquidated, how much debt that is, and how much debt is no longer covered by collateral. `stress_curve` does this for a list of drops. Partial liquidations (close factor), the liquidation bonus and e-mode are not modelled.
+
+`notebooks/aave_risk.ipynb` runs all of it: rates per reserve, the health factor distribution, the ETH minus 30 % test, and how often ETH really fell 30 % within a month, using the Binance candles from this repo. Without a subgraph URL it uses `examples/aave_sample.json`, which is made up data (`examples/make_sample_data.py` writes it). Install the extra packages with
+
+```bash
+pip install -e ".[notebook]"
+```
+
 ## Exceptions
 
 `ohlcv_lab.exceptions` defines the custom exception types raised across the package. `OhlcvLabError` is the common base class. `InvalidCandleError` is raised by `Candle` for invalid data, `UnsupportedSymbolError` and `UnsupportedIntervalError` are raised by the Binance and CoinGecko clients for symbols or intervals they do not recognize, and `NoPriceDataError` is raised when a provider's response does not contain the requested price. Each of these also subclasses `ValueError`, so existing code that catches `ValueError` keeps working.

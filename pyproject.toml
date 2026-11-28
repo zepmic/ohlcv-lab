@@ -7,6 +7,7 @@ dependencies = ["requests>=2.31", "pyarrow>=14"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+notebook = ["numpy>=1.26", "pandas>=2", "matplotlib>=3.8", "jupyter"]
 
 [build-system]
 requires = ["setuptools>=68"]
