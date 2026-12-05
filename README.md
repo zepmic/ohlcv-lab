@@ -71,6 +71,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `rsi(candles, period)` computes the relative strength index of closing prices using Wilder's smoothing method. It returns a list of the same length as `candles`; the first `period` entries are `None` because at least `period` price changes are needed to seed the average gain and loss, after which each value is smoothed with the next price change.
 
+`macd(candles, fast_period=12, slow_period=26, signal_period=9)` computes the moving average convergence divergence of closing prices. It returns three lists of the same length as `candles`: the MACD line (the fast EMA minus the slow EMA of closes), the signal line (the EMA of the MACD line), and the histogram (the MACD line minus the signal line). Entries are `None` wherever the underlying EMA is not yet defined.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.

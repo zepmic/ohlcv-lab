@@ -1,6 +1,6 @@
 import pytest
 
-from ohlcv_lab.indicators import ema, rsi, sma
+from ohlcv_lab.indicators import ema, macd, rsi, sma
 from ohlcv_lab.models import Candle
 
 
@@ -118,3 +118,54 @@ def test_rsi_with_empty_candles_returns_empty_list():
 def test_rsi_rejects_non_positive_period():
     with pytest.raises(ValueError):
         rsi(_candles([1.0, 2.0]), period=0)
+
+
+def test_macd_lines_up_the_macd_signal_and_histogram():
+    candles = _candles([10.0, 20.0, 10.0, 20.0, 10.0, 20.0, 10.0, 20.0])
+
+    macd_line, signal_line, histogram = macd(
+        candles, fast_period=2, slow_period=3, signal_period=2
+    )
+
+    assert macd_line[:2] == [None, None]
+    assert macd_line[2] == pytest.approx(-1.666666666666666)
+    assert macd_line[3] == pytest.approx(0.5555555555555536)
+    assert macd_line[7] == pytest.approx(0.8299039780521262)
+
+    assert signal_line[:3] == [None, None, None]
+    assert signal_line[3] == pytest.approx(-0.5555555555555562)
+    assert signal_line[7] == pytest.approx(0.39551897576588924)
+
+    assert histogram[:3] == [None, None, None]
+    assert histogram[3] == pytest.approx(1.1111111111111098)
+    assert histogram[7] == pytest.approx(0.434385002286237)
+
+
+def test_macd_with_candles_shorter_than_slow_period_is_all_none():
+    candles = _candles([1.0, 2.0])
+
+    macd_line, signal_line, histogram = macd(
+        candles, fast_period=2, slow_period=3, signal_period=2
+    )
+
+    assert macd_line == [None, None]
+    assert signal_line == [None, None]
+    assert histogram == [None, None]
+
+
+def test_macd_with_empty_candles_returns_empty_lists():
+    macd_line, signal_line, histogram = macd([], fast_period=2, slow_period=3, signal_period=2)
+
+    assert macd_line == []
+    assert signal_line == []
+    assert histogram == []
+
+
+def test_macd_rejects_non_positive_periods():
+    candles = _candles([1.0, 2.0, 3.0, 4.0, 5.0])
+    with pytest.raises(ValueError):
+        macd(candles, fast_period=0, slow_period=3, signal_period=2)
+    with pytest.raises(ValueError):
+        macd(candles, fast_period=2, slow_period=0, signal_period=2)
+    with pytest.raises(ValueError):
+        macd(candles, fast_period=2, slow_period=3, signal_period=0)

@@ -32,19 +32,26 @@ def ema(candles: list[Candle], period: int) -> list[float | None]:
     seeds the average with the simple moving average of the first `period`
     closes, and every later entry builds on the previous EMA value.
     """
+    return _ema(_closes(candles), period)
+
+
+def _ema(values: list[float], period: int) -> list[float | None]:
     if period < 1:
         raise ValueError(f"period must be >= 1, got {period}")
-    closes = [candle.close for candle in candles]
-    result: list[float | None] = [None] * len(closes)
-    if len(closes) < period:
+    result: list[float | None] = [None] * len(values)
+    if len(values) < period:
         return result
     multiplier = 2 / (period + 1)
-    previous = sum(closes[:period]) / period
+    previous = sum(values[:period]) / period
     result[period - 1] = previous
-    for i in range(period, len(closes)):
-        previous = (closes[i] - previous) * multiplier + previous
+    for i in range(period, len(values)):
+        previous = (values[i] - previous) * multiplier + previous
         result[i] = previous
     return result
+
+
+def _closes(candles: list[Candle]) -> list[float]:
+    return [candle.close for candle in candles]
 
 
 def rsi(candles: list[Candle], period: int) -> list[float | None]:
@@ -83,3 +90,40 @@ def _rsi_from_averages(avg_gain: float, avg_loss: float) -> float:
         return 100.0
     rs = avg_gain / avg_loss
     return 100 - 100 / (1 + rs)
+
+
+def macd(
+    candles: list[Candle],
+    fast_period: int = 12,
+    slow_period: int = 26,
+    signal_period: int = 9,
+) -> tuple[list[float | None], list[float | None], list[float | None]]:
+    """Compute the MACD of closing prices.
+
+    Returns three lists of the same length as `candles`: the MACD line
+    (the `fast_period` EMA minus the `slow_period` EMA of closes), the
+    signal line (the `signal_period` EMA of the MACD line), and the
+    histogram (the MACD line minus the signal line). Entries are None
+    wherever the underlying EMA is not yet defined.
+    """
+    if signal_period < 1:
+        raise ValueError(f"signal_period must be >= 1, got {signal_period}")
+    fast_ema = ema(candles, fast_period)
+    slow_ema = ema(candles, slow_period)
+    macd_line: list[float | None] = [
+        fast - slow if fast is not None and slow is not None else None
+        for fast, slow in zip(fast_ema, slow_ema)
+    ]
+    start = next((i for i, value in enumerate(macd_line) if value is not None), None)
+    signal_line: list[float | None] = [None] * len(macd_line)
+    if start is not None:
+        defined_macd = macd_line[start:]
+        for offset, value in enumerate(_ema(defined_macd, signal_period)):
+            signal_line[start + offset] = value
+    histogram: list[float | None] = [
+        macd_value - signal_value
+        if macd_value is not None and signal_value is not None
+        else None
+        for macd_value, signal_value in zip(macd_line, signal_line)
+    ]
+    return macd_line, signal_line, histogram
