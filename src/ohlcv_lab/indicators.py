@@ -1,5 +1,7 @@
 """Indicators computed on candle closing prices."""
 
+import math
+
 from ohlcv_lab.models import Candle
 
 
@@ -127,3 +129,31 @@ def macd(
         for macd_value, signal_value in zip(macd_line, signal_line)
     ]
     return macd_line, signal_line, histogram
+
+
+def bollinger_bands(
+    candles: list[Candle], period: int = 20, num_std: float = 2.0
+) -> tuple[list[float | None], list[float | None], list[float | None]]:
+    """Compute Bollinger Bands on closing prices.
+
+    Returns three lists of the same length as `candles`: the middle band
+    (the simple moving average over `period` candles), the upper band, and
+    the lower band (the middle band plus or minus `num_std` standard
+    deviations of closes over the same window). Entries are None wherever
+    the underlying simple moving average is not yet defined.
+    """
+    if num_std < 0:
+        raise ValueError(f"num_std must be >= 0, got {num_std}")
+    closes = _closes(candles)
+    middle = sma(candles, period)
+    upper: list[float | None] = [None] * len(closes)
+    lower: list[float | None] = [None] * len(closes)
+    for i, mean in enumerate(middle):
+        if mean is None:
+            continue
+        window = closes[i - period + 1 : i + 1]
+        variance = sum((close - mean) ** 2 for close in window) / period
+        std = math.sqrt(variance)
+        upper[i] = mean + num_std * std
+        lower[i] = mean - num_std * std
+    return middle, upper, lower

@@ -1,6 +1,6 @@
 import pytest
 
-from ohlcv_lab.indicators import ema, macd, rsi, sma
+from ohlcv_lab.indicators import bollinger_bands, ema, macd, rsi, sma
 from ohlcv_lab.models import Candle
 
 
@@ -169,3 +169,63 @@ def test_macd_rejects_non_positive_periods():
         macd(candles, fast_period=2, slow_period=0, signal_period=2)
     with pytest.raises(ValueError):
         macd(candles, fast_period=2, slow_period=3, signal_period=0)
+
+
+def test_bollinger_bands_middle_band_matches_sma():
+    candles = _candles([1.0, 2.0, 3.0, 4.0, 5.0])
+
+    middle, _upper, _lower = bollinger_bands(candles, period=3, num_std=2.0)
+
+    assert middle == sma(candles, period=3)
+
+
+def test_bollinger_bands_upper_and_lower_track_standard_deviation():
+    candles = _candles([1.0, 2.0, 3.0, 4.0, 5.0])
+
+    middle, upper, lower = bollinger_bands(candles, period=3, num_std=2.0)
+
+    assert middle[:2] == [None, None]
+    assert upper[:2] == [None, None]
+    assert lower[:2] == [None, None]
+
+    assert upper[2] == pytest.approx(3.632993161855452)
+    assert lower[2] == pytest.approx(0.3670068381445475)
+    assert upper[4] == pytest.approx(5.632993161855452)
+    assert lower[4] == pytest.approx(2.3670068381445475)
+
+
+def test_bollinger_bands_with_zero_std_collapses_to_middle_band():
+    candles = _candles([1.0, 5.0, 2.0, 8.0])
+
+    middle, upper, lower = bollinger_bands(candles, period=2, num_std=0.0)
+
+    assert upper == middle
+    assert lower == middle
+
+
+def test_bollinger_bands_with_period_larger_than_candles_is_all_none():
+    candles = _candles([1.0, 2.0])
+
+    middle, upper, lower = bollinger_bands(candles, period=3)
+
+    assert middle == [None, None]
+    assert upper == [None, None]
+    assert lower == [None, None]
+
+
+def test_bollinger_bands_with_empty_candles_returns_empty_lists():
+    middle, upper, lower = bollinger_bands([], period=3)
+
+    assert middle == []
+    assert upper == []
+    assert lower == []
+
+
+def test_bollinger_bands_rejects_negative_num_std():
+    with pytest.raises(ValueError):
+        bollinger_bands(_candles([1.0, 2.0, 3.0]), period=2, num_std=-1.0)
+
+
+def test_bollinger_bands_rejects_non_positive_period():
+    with pytest.raises(ValueError):
+        bollinger_bands(_candles([1.0, 2.0]), period=0)

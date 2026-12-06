@@ -73,6 +73,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `macd(candles, fast_period=12, slow_period=26, signal_period=9)` computes the moving average convergence divergence of closing prices. It returns three lists of the same length as `candles`: the MACD line (the fast EMA minus the slow EMA of closes), the signal line (the EMA of the MACD line), and the histogram (the MACD line minus the signal line). Entries are `None` wherever the underlying EMA is not yet defined.
 
+`bollinger_bands(candles, period=20, num_std=2.0)` computes Bollinger Bands on closing prices. It returns three lists of the same length as `candles`: the middle band (the simple moving average over `period` candles), the upper band, and the lower band (the middle band plus or minus `num_std` standard deviations of closes over the same window). Entries are `None` wherever the underlying simple moving average is not yet defined.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.
