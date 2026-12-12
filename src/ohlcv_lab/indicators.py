@@ -157,3 +157,41 @@ def bollinger_bands(
         upper[i] = mean + num_std * std
         lower[i] = mean - num_std * std
     return middle, upper, lower
+
+
+def atr(candles: list[Candle], period: int = 14) -> list[float | None]:
+    """Compute the average true range over `period` candles.
+
+    The true range of a candle is the largest of its high minus low, the
+    distance from the previous close to its high, and the distance from the
+    previous close to its low. The first candle has no previous close, so
+    its true range is high minus low. Uses Wilder's smoothing. The first
+    `period - 1` entries are None; the entry at index `period - 1` is the
+    simple mean of the first `period` true ranges, and every later entry
+    smooths the previous ATR with the next true range.
+    """
+    if period < 1:
+        raise ValueError(f"period must be >= 1, got {period}")
+    true_ranges = [
+        _true_range(candle, candles[i - 1].close if i > 0 else None)
+        for i, candle in enumerate(candles)
+    ]
+    result: list[float | None] = [None] * len(candles)
+    if len(candles) < period:
+        return result
+    previous = sum(true_ranges[:period]) / period
+    result[period - 1] = previous
+    for i in range(period, len(candles)):
+        previous = (previous * (period - 1) + true_ranges[i]) / period
+        result[i] = previous
+    return result
+
+
+def _true_range(candle: Candle, previous_close: float | None) -> float:
+    if previous_close is None:
+        return candle.high - candle.low
+    return max(
+        candle.high - candle.low,
+        abs(candle.high - previous_close),
+        abs(candle.low - previous_close),
+    )

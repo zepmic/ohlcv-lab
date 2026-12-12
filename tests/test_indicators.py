@@ -1,6 +1,6 @@
 import pytest
 
-from ohlcv_lab.indicators import bollinger_bands, ema, macd, rsi, sma
+from ohlcv_lab.indicators import atr, bollinger_bands, ema, macd, rsi, sma
 from ohlcv_lab.models import Candle
 
 
@@ -229,3 +229,44 @@ def test_bollinger_bands_rejects_negative_num_std():
 def test_bollinger_bands_rejects_non_positive_period():
     with pytest.raises(ValueError):
         bollinger_bands(_candles([1.0, 2.0]), period=0)
+
+
+def _ohlc(rows: list[tuple[float, float, float]]) -> list[Candle]:
+    return [
+        Candle(timestamp=i, open=close, high=high, low=low, close=close, volume=1.0)
+        for i, (high, low, close) in enumerate(rows)
+    ]
+
+
+def test_atr_seeds_with_mean_true_range_and_smooths_after():
+    candles = _ohlc(
+        [(10.0, 8.0, 9.0), (11.0, 9.0, 10.0), (14.0, 10.0, 13.0), (13.0, 11.0, 12.0)]
+    )
+
+    result = atr(candles, period=3)
+
+    # true ranges: 2, 2, 4, 2
+    assert result[:2] == [None, None]
+    assert result[2] == pytest.approx(8 / 3)
+    assert result[3] == pytest.approx((8 / 3 * 2 + 2) / 3)
+
+
+def test_atr_true_range_includes_gap_from_previous_close():
+    candles = _ohlc([(10.0, 9.0, 9.5), (16.0, 15.0, 15.5)])
+
+    result = atr(candles, period=1)
+
+    assert result == [1.0, 6.5]
+
+
+def test_atr_with_period_larger_than_candles_is_all_none():
+    assert atr(_ohlc([(2.0, 1.0, 1.5)]), period=2) == [None]
+
+
+def test_atr_with_empty_candles_returns_empty_list():
+    assert atr([], period=3) == []
+
+
+def test_atr_rejects_non_positive_period():
+    with pytest.raises(ValueError):
+        atr(_ohlc([(2.0, 1.0, 1.5)]), period=0)

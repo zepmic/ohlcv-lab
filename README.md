@@ -75,6 +75,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `bollinger_bands(candles, period=20, num_std=2.0)` computes Bollinger Bands on closing prices. It returns three lists of the same length as `candles`: the middle band (the simple moving average over `period` candles), the upper band, and the lower band (the middle band plus or minus `num_std` standard deviations of closes over the same window). Entries are `None` wherever the underlying simple moving average is not yet defined.
 
+`atr(candles, period=14)` computes the average true range. The true range of a candle is the largest of its high minus low and the distances from the previous close to its high and low; the first candle uses high minus low. The result is smoothed with Wilder's method and has one value per candle, with the first `period - 1` entries set to `None`.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.
