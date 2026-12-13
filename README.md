@@ -77,6 +77,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `atr(candles, period=14)` computes the average true range. The true range of a candle is the largest of its high minus low and the distances from the previous close to its high and low; the first candle uses high minus low. The result is smoothed with Wilder's method and has one value per candle, with the first `period - 1` entries set to `None`.
 
+`rolling_volatility(candles, period=30, periods_per_year=365)` computes annualized rolling volatility. It takes the log returns between consecutive closes, the sample standard deviation of the last `period` returns, and scales it by the square root of `periods_per_year` (365 for daily candles). The result has one value per candle, with the first `period` entries set to `None`.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.

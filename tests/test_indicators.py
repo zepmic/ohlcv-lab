@@ -1,6 +1,16 @@
+import math
+
 import pytest
 
-from ohlcv_lab.indicators import atr, bollinger_bands, ema, macd, rsi, sma
+from ohlcv_lab.indicators import (
+    atr,
+    bollinger_bands,
+    ema,
+    macd,
+    rolling_volatility,
+    rsi,
+    sma,
+)
 from ohlcv_lab.models import Candle
 
 
@@ -270,3 +280,49 @@ def test_atr_with_empty_candles_returns_empty_list():
 def test_atr_rejects_non_positive_period():
     with pytest.raises(ValueError):
         atr(_ohlc([(2.0, 1.0, 1.5)]), period=0)
+
+
+def test_rolling_volatility_matches_sample_std_of_log_returns():
+    closes = [100.0, 110.0, 99.0, 108.9]
+    returns = [math.log(closes[i] / closes[i - 1]) for i in range(1, 4)]
+    mean = sum(returns) / 3
+    std = math.sqrt(sum((r - mean) ** 2 for r in returns) / 2)
+
+    result = rolling_volatility(_candles(closes), period=3, periods_per_year=365)
+
+    assert result[:3] == [None, None, None]
+    assert result[3] == pytest.approx(std * math.sqrt(365))
+
+
+def test_rolling_volatility_uses_sliding_window():
+    closes = [100.0, 101.0, 103.0, 102.0, 105.0]
+
+    result = rolling_volatility(_candles(closes), period=2, periods_per_year=1)
+
+    r = [math.log(closes[i] / closes[i - 1]) for i in range(1, 5)]
+    assert result[:2] == [None, None]
+    assert result[3] == pytest.approx(abs(r[2] - r[1]) / math.sqrt(2))
+    assert result[4] == pytest.approx(abs(r[3] - r[2]) / math.sqrt(2))
+
+
+def test_rolling_volatility_of_constant_growth_is_zero():
+    closes = [100.0 * 1.01**i for i in range(6)]
+
+    result = rolling_volatility(_candles(closes), period=3)
+
+    assert result[3:] == [pytest.approx(0.0, abs=1e-12)] * 3
+
+
+def test_rolling_volatility_with_too_few_candles_is_all_none():
+    assert rolling_volatility(_candles([1.0, 2.0]), period=2) == [None, None]
+
+
+def test_rolling_volatility_with_empty_candles_returns_empty_list():
+    assert rolling_volatility([], period=2) == []
+
+
+def test_rolling_volatility_rejects_invalid_arguments():
+    with pytest.raises(ValueError):
+        rolling_volatility(_candles([1.0, 2.0, 3.0]), period=1)
+    with pytest.raises(ValueError):
+        rolling_volatility(_candles([1.0, 2.0, 3.0]), period=2, periods_per_year=0)

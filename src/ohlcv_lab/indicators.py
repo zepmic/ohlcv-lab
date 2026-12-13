@@ -195,3 +195,30 @@ def _true_range(candle: Candle, previous_close: float | None) -> float:
         abs(candle.high - previous_close),
         abs(candle.low - previous_close),
     )
+
+
+def rolling_volatility(
+    candles: list[Candle], period: int = 30, periods_per_year: int = 365
+) -> list[float | None]:
+    """Compute annualized rolling volatility of closing prices.
+
+    Takes the log returns between consecutive closes, then the sample
+    standard deviation of the last `period` returns, scaled by the square
+    root of `periods_per_year` (365 for daily candles). The result has one
+    value per candle. The first `period` entries are None because `period`
+    returns need `period + 1` closes. `period` must be at least 2.
+    """
+    if period < 2:
+        raise ValueError(f"period must be >= 2, got {period}")
+    if periods_per_year < 1:
+        raise ValueError(f"periods_per_year must be >= 1, got {periods_per_year}")
+    closes = _closes(candles)
+    returns = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes))]
+    result: list[float | None] = [None] * len(closes)
+    scale = math.sqrt(periods_per_year)
+    for i in range(period, len(closes)):
+        window = returns[i - period : i]
+        mean = sum(window) / period
+        variance = sum((r - mean) ** 2 for r in window) / (period - 1)
+        result[i] = math.sqrt(variance) * scale
+    return result
