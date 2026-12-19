@@ -79,6 +79,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `rolling_volatility(candles, period=30, periods_per_year=365)` computes annualized rolling volatility. It takes the log returns between consecutive closes, the sample standard deviation of the last `period` returns, and scales it by the square root of `periods_per_year` (365 for daily candles). The result has one value per candle, with the first `period` entries set to `None`.
 
+`simple_returns(candles)` and `log_returns(candles)` give the change between consecutive closes, as `close / previous_close - 1` and `ln(close / previous_close)`. Both return one value per candle, with the first entry set to `None`.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.

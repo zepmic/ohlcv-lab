@@ -222,3 +222,31 @@ def rolling_volatility(
         variance = sum((r - mean) ** 2 for r in window) / (period - 1)
         result[i] = math.sqrt(variance) * scale
     return result
+
+
+def simple_returns(candles: list[Candle]) -> list[float | None]:
+    """Compute simple returns between consecutive closing prices.
+
+    The return at index `i` is `close[i] / close[i - 1] - 1`. The result has
+    one value per candle; the first entry is None because it has no
+    previous close.
+    """
+    closes = _closes(candles)
+    result: list[float | None] = [None] * len(closes)
+    for i in range(1, len(closes)):
+        result[i] = closes[i] / closes[i - 1] - 1
+    return result
+
+
+def log_returns(candles: list[Candle]) -> list[float | None]:
+    """Compute log returns between consecutive closing prices.
+
+    The return at index `i` is `ln(close[i] / close[i - 1])`. The result has
+    one value per candle; the first entry is None because it has no
+    previous close.
+    """
+    closes = _closes(candles)
+    result: list[float | None] = [None] * len(closes)
+    for i in range(1, len(closes)):
+        result[i] = math.log(closes[i] / closes[i - 1])
+    return result

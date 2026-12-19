@@ -6,10 +6,12 @@ from ohlcv_lab.indicators import (
     atr,
     bollinger_bands,
     ema,
+    log_returns,
     macd,
     rolling_volatility,
     rsi,
     sma,
+    simple_returns,
 )
 from ohlcv_lab.models import Candle
 
@@ -326,3 +328,36 @@ def test_rolling_volatility_rejects_invalid_arguments():
         rolling_volatility(_candles([1.0, 2.0, 3.0]), period=1)
     with pytest.raises(ValueError):
         rolling_volatility(_candles([1.0, 2.0, 3.0]), period=2, periods_per_year=0)
+
+
+def test_simple_returns_are_relative_changes_with_leading_none():
+    result = simple_returns(_candles([100.0, 110.0, 99.0]))
+
+    assert result[0] is None
+    assert result[1] == pytest.approx(0.10)
+    assert result[2] == pytest.approx(-0.10)
+
+
+def test_log_returns_are_log_of_close_ratios_with_leading_none():
+    result = log_returns(_candles([100.0, 110.0, 99.0]))
+
+    assert result[0] is None
+    assert result[1] == pytest.approx(math.log(1.1))
+    assert result[2] == pytest.approx(math.log(0.9))
+
+
+def test_log_returns_add_up_to_total_log_return():
+    closes = [100.0, 104.0, 98.0, 120.0]
+
+    result = log_returns(_candles(closes))
+
+    assert sum(r for r in result if r is not None) == pytest.approx(
+        math.log(closes[-1] / closes[0])
+    )
+
+
+def test_returns_with_single_or_no_candle():
+    assert simple_returns([]) == []
+    assert log_returns([]) == []
+    assert simple_returns(_candles([5.0])) == [None]
+    assert log_returns(_candles([5.0])) == [None]
