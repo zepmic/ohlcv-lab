@@ -1,7 +1,10 @@
 """Indicators computed on candle closing prices."""
 
 import math
+from collections.abc import Callable
+from typing import Any
 
+from ohlcv_lab.exceptions import UnknownIndicatorError
 from ohlcv_lab.models import Candle
 
 
@@ -250,3 +253,34 @@ def log_returns(candles: list[Candle]) -> list[float | None]:
     for i in range(1, len(closes)):
         result[i] = math.log(closes[i] / closes[i - 1])
     return result
+
+
+INDICATORS: dict[str, Callable[..., Any]] = {
+    "sma": sma,
+    "ema": ema,
+    "rsi": rsi,
+    "macd": macd,
+    "bollinger_bands": bollinger_bands,
+    "atr": atr,
+    "rolling_volatility": rolling_volatility,
+    "simple_returns": simple_returns,
+    "log_returns": log_returns,
+}
+
+
+def compute_indicator(name: str, candles: list[Candle], **params: Any) -> Any:
+    """Compute the indicator registered under `name`.
+
+    Extra keyword arguments are passed on to the indicator function. The
+    result is whatever that function returns: one list, or a tuple of lists
+    for macd and bollinger_bands. Raises UnknownIndicatorError for a name
+    that is not in `INDICATORS`.
+    """
+    try:
+        func = INDICATORS[name]
+    except KeyError:
+        known = ", ".join(sorted(INDICATORS))
+        raise UnknownIndicatorError(
+            f"unknown indicator {name!r}, expected one of: {known}"
+        ) from None
+    return func(candles, **params)

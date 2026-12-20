@@ -2,9 +2,12 @@ import math
 
 import pytest
 
+from ohlcv_lab.exceptions import UnknownIndicatorError
 from ohlcv_lab.indicators import (
+    INDICATORS,
     atr,
     bollinger_bands,
+    compute_indicator,
     ema,
     log_returns,
     macd,
@@ -361,3 +364,33 @@ def test_returns_with_single_or_no_candle():
     assert log_returns([]) == []
     assert simple_returns(_candles([5.0])) == [None]
     assert log_returns(_candles([5.0])) == [None]
+
+
+def test_compute_indicator_matches_direct_call():
+    candles = _candles([1.0, 2.0, 4.0, 3.0, 5.0, 6.0])
+
+    assert compute_indicator("sma", candles, period=3) == sma(candles, 3)
+    assert compute_indicator("macd", candles, fast_period=2, slow_period=3) == macd(
+        candles, fast_period=2, slow_period=3
+    )
+    assert compute_indicator("log_returns", candles) == log_returns(candles)
+
+
+def test_compute_indicator_uses_default_parameters():
+    candles = _candles([float(i + 1) for i in range(20)])
+
+    assert compute_indicator("atr", candles) == atr(candles)
+
+
+def test_compute_indicator_rejects_unknown_name():
+    with pytest.raises(UnknownIndicatorError, match="unknown indicator 'foo'"):
+        compute_indicator("foo", _candles([1.0, 2.0]))
+
+
+def test_compute_indicator_passes_through_invalid_parameters():
+    with pytest.raises(ValueError):
+        compute_indicator("sma", _candles([1.0, 2.0]), period=0)
+
+
+def test_registry_names_resolve_to_callables():
+    assert all(callable(func) for func in INDICATORS.values())

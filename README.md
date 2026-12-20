@@ -81,6 +81,8 @@ Schema changes are tracked as a list of migrations in `MIGRATIONS`, each one the
 
 `simple_returns(candles)` and `log_returns(candles)` give the change between consecutive closes, as `close / previous_close - 1` and `ln(close / previous_close)`. Both return one value per candle, with the first entry set to `None`.
 
+`compute_indicator(name, candles, **params)` calculates an indicator by name, for example `compute_indicator("rsi", candles, period=14)`. The names are the keys of `INDICATORS`: `sma`, `ema`, `rsi`, `macd`, `bollinger_bands`, `atr`, `rolling_volatility`, `simple_returns` and `log_returns`. Keyword arguments go to the indicator function and the result is what that function returns. An unknown name raises `UnknownIndicatorError`.
+
 ## Aave risk
 
 A small module for looking at lending market risk the way Aave v3 does it. It only reads data. Nothing here sends a transaction or needs a wallet.

@@ -26,5 +26,9 @@ class NoPriceDataError(OhlcvLabError, ValueError):
     """Raised when a provider's response does not contain price data for a symbol."""
 
 
+class UnknownIndicatorError(OhlcvLabError, ValueError):
+    """Raised when an indicator name is not in the registry."""
+
+
 class InvalidRiskInputError(OhlcvLabError, ValueError):
     """Raised when reserve, position or rate model values are inconsistent."""
