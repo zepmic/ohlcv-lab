@@ -145,8 +145,8 @@ def bollinger_bands(
     deviations of closes over the same window). Entries are None wherever
     the underlying simple moving average is not yet defined.
     """
-    if num_std < 0:
-        raise ValueError(f"num_std must be >= 0, got {num_std}")
+    if not math.isfinite(num_std) or num_std < 0:
+        raise ValueError(f"num_std must be finite and >= 0, got {num_std}")
     closes = _closes(candles)
     middle = sma(candles, period)
     upper: list[float | None] = [None] * len(closes)
@@ -213,8 +213,10 @@ def rolling_volatility(
     """
     if period < 2:
         raise ValueError(f"period must be >= 2, got {period}")
-    if periods_per_year < 1:
-        raise ValueError(f"periods_per_year must be >= 1, got {periods_per_year}")
+    if not math.isfinite(periods_per_year) or periods_per_year < 1:
+        raise ValueError(
+            f"periods_per_year must be finite and >= 1, got {periods_per_year}"
+        )
     closes = _closes(candles)
     returns = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes))]
     result: list[float | None] = [None] * len(closes)
