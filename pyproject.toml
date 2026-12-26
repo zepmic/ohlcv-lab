@@ -5,6 +5,9 @@ description = "Crypto market data pipeline with indicators and a dashboard"
 requires-python = ">=3.11"
 dependencies = ["requests>=2.31", "pyarrow>=14"]
 
+[project.scripts]
+ohlcv-lab = "ohlcv_lab.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 notebook = ["numpy>=1.26", "pandas>=2", "matplotlib>=3.8", "jupyter"]

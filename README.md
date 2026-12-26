@@ -23,6 +23,17 @@ python -m pytest -q
 - `src/ohlcv_lab/` holds the package code (src layout)
 - `tests/` holds the pytest tests
 
+## Command line
+
+After installing the package, `ohlcv-lab` has two subcommands. `fetch` downloads the newest candles for a symbol from Binance and stores them, `show` prints the newest stored candles with their open time in UTC.
+
+```bash
+ohlcv-lab fetch BTC/USDT --interval 1h --limit 500
+ohlcv-lab show BTC/USDT --interval 1h --limit 20
+```
+
+`--interval` defaults to `1h`. `--limit` defaults to 500 for `fetch`, which takes at most 1000, and to 20 for `show`. Both commands use `data/candles.db` unless `--db` names another file. `python -m ohlcv_lab.cli` works the same way as `ohlcv-lab`.
+
 ## Logging
 
 Call `configure_logging()` from `ohlcv_lab.logging_setup` to set up a unified log format on the root logger. The log level defaults to `INFO` and can be overridden with the `OHLCV_LAB_LOG_LEVEL` environment variable (e.g. `DEBUG`, `WARNING`).
