@@ -25,12 +25,15 @@ python -m pytest -q
 
 ## Command line
 
-After installing the package, `ohlcv-lab` has two subcommands. `fetch` downloads the newest candles for a symbol from Binance and stores them, `show` prints the newest stored candles with their open time in UTC.
+After installing the package, `ohlcv-lab` has two subcommands. `fetch` downloads candles for a symbol from Binance and stores them, `show` prints the newest stored candles with their open time in UTC.
 
 ```bash
-ohlcv-lab fetch BTC/USDT --interval 1h --limit 500
+ohlcv-lab fetch --symbol BTC/USDT --interval 1h --limit 500
+ohlcv-lab fetch --symbol BTC/USDT --interval 1h --since 2024-01-01
 ohlcv-lab show BTC/USDT --interval 1h --limit 20
 ```
+
+With `--since`, `fetch` loads every candle from that ISO 8601 date or time up to now, using as many requests as needed. A value without an offset is read as UTC. It cannot be combined with `--limit`.
 
 `--interval` defaults to `1h`. `--limit` defaults to 500 for `fetch`, which takes at most 1000, and to 20 for `show`. Both commands use `data/candles.db` unless `--db` names another file. `python -m ohlcv_lab.cli` works the same way as `ohlcv-lab`.
 

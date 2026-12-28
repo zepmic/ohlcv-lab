@@ -15,7 +15,7 @@ def _candle(timestamp: int, close: float = 1.5) -> Candle:
 def test_fetch_stores_candles(tmp_path, capsys):
     db = tmp_path / "nested" / "candles.db"
     with patch.object(cli, "fetch_klines", return_value=[_candle(0)]) as fetch:
-        code = cli.main(["fetch", "btc/usdt", "--limit", "5", "--db", str(db)])
+        code = cli.main(["fetch", "--symbol", "btc/usdt", "--limit", "5", "--db", str(db)])
 
     assert code == 0
     fetch.assert_called_once_with("BTC/USDT", "1h", limit=5)
@@ -26,17 +26,38 @@ def test_fetch_stores_candles(tmp_path, capsys):
 def test_fetch_caps_limit_at_binance_maximum(tmp_path):
     with patch.object(cli, "fetch_klines", return_value=[]) as fetch:
         cli.main(
-            ["fetch", "BTC/USDT", "--limit", "5000", "--db", str(tmp_path / "c.db")]
+            ["fetch", "--symbol", "BTC/USDT", "--limit", "5000", "--db", str(tmp_path / "c.db")]
         )
 
     assert fetch.call_args.kwargs["limit"] == 1000
+
+
+@pytest.mark.parametrize(
+    ("since", "start_time"),
+    [
+        ("2024-01-01", 1_704_067_200_000),
+        ("2024-01-01T12:30", 1_704_112_200_000),
+        ("2024-01-01T02:00+02:00", 1_704_067_200_000),
+    ],
+)
+def test_fetch_since_stores_range_up_to_now(tmp_path, since, start_time):
+    db = str(tmp_path / "candles.db")
+    candles = [_candle(start_time)]
+    with patch.object(cli, "fetch_klines_range", return_value=candles) as fetch:
+        code = cli.main(["fetch", "--symbol", "btc/usdt", "--since", since, "--db", db])
+
+    assert code == 0
+    symbol, interval, start, end = fetch.call_args.args
+    assert (symbol, interval, start) == ("BTC/USDT", "1h", start_time)
+    assert end > start
+    assert fetch_candles(connect(db), "BTC/USDT", "1h") == candles
 
 
 def test_fetch_reports_request_errors(tmp_path, capsys):
     db = tmp_path / "candles.db"
     error = requests.ConnectionError("offline")
     with patch.object(cli, "fetch_klines", side_effect=error):
-        code = cli.main(["fetch", "BTC/USDT", "--db", str(db)])
+        code = cli.main(["fetch", "--symbol", "BTC/USDT", "--db", str(db)])
 
     assert code == 1
     assert "error: offline" in capsys.readouterr().err
@@ -72,8 +93,11 @@ def test_show_without_database_does_not_create_one(tmp_path, capsys):
     [
         [],
         ["show", "BTC/USDT", "--limit", "0"],
-        ["fetch", "BTC/USDT", "--limit", "abc"],
-        ["fetch", "BTC/USDT", "--interval", "7m"],
+        ["fetch", "--symbol", "BTC/USDT", "--limit", "abc"],
+        ["fetch", "--symbol", "BTC/USDT", "--interval", "7m"],
+        ["fetch"],
+        ["fetch", "--symbol", "BTC/USDT", "--since", "yesterday"],
+        ["fetch", "--symbol", "BTC/USDT", "--since", "2024-01-01", "--limit", "5"],
     ],
 )
 def test_invalid_arguments_exit_with_usage_error(argv):
