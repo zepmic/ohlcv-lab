@@ -105,3 +105,92 @@ def test_invalid_arguments_exit_with_usage_error(argv):
         cli.main(argv)
 
     assert exit_info.value.code == 2
+
+
+def _store_hourly(db: str, closes: list[float]) -> None:
+    candles = [_candle(i * 3_600_000, close) for i, close in enumerate(closes)]
+    upsert_candles(connect(db), "BTC/USDT", "1h", candles)
+
+
+def test_indicators_prints_default_columns(tmp_path, capsys):
+    db = str(tmp_path / "candles.db")
+    _store_hourly(db, [1.5] * 25)
+
+    code = cli.main(["indicators", "btc/usdt", "--limit", "2", "--db", db])
+
+    assert code == 0
+    header, *rows = capsys.readouterr().out.splitlines()
+    assert header.split() == ["time", "(UTC)", "close", "sma_20", "ema_20", "rsi_14"]
+    assert [row.split() for row in rows] == [
+        ["1970-01-01", "23:00", "1.5", "1.5", "1.5", "50"],
+        ["1970-01-02", "00:00", "1.5", "1.5", "1.5", "50"],
+    ]
+    assert len({len(line) for line in [header, *rows]}) == 1
+
+
+def test_indicators_uses_history_before_limit(tmp_path, capsys):
+    db = str(tmp_path / "candles.db")
+    _store_hourly(db, [1.0, 1.5, 1.25])
+
+    argv = ["indicators", "BTC/USDT", "--indicator", "simple_returns"]
+    cli.main([*argv, "--limit", "1", "--db", db])
+
+    row = capsys.readouterr().out.splitlines()[1]
+    assert row.split()[2:] == ["1.25", "-0.16666667"]
+
+
+def test_indicators_marks_undefined_values(tmp_path, capsys):
+    db = str(tmp_path / "candles.db")
+    _store_hourly(db, [1.5])
+
+    code = cli.main(["indicators", "BTC/USDT", "--db", db])
+
+    assert code == 0
+    row = capsys.readouterr().out.splitlines()[1]
+    assert row.split()[2:] == ["1.5", "-", "-", "-"]
+
+
+def test_indicators_splits_multiple_series_into_columns(tmp_path, capsys):
+    db = str(tmp_path / "candles.db")
+    _store_hourly(db, [1.5])
+
+    argv = ["indicators", "BTC/USDT", "--db", db]
+    cli.main([*argv, "--indicator", "macd", "--indicator", "bollinger_bands"])
+
+    header = capsys.readouterr().out.splitlines()[0]
+    assert header.split()[3:] == [
+        "macd",
+        "macd_signal",
+        "macd_histogram",
+        "bb_middle",
+        "bb_upper",
+        "bb_lower",
+    ]
+
+
+def test_indicators_annualizes_volatility_by_interval(tmp_path):
+    db = str(tmp_path / "candles.db")
+    _store_hourly(db, [1.5])
+
+    argv = ["indicators", "BTC/USDT", "--indicator", "rolling_volatility"]
+    with patch.object(cli, "compute_indicator", return_value=[None]) as compute:
+        cli.main([*argv, "--db", db])
+
+    assert compute.call_args.kwargs == {"periods_per_year": 8760}
+
+
+def test_indicators_without_database_does_not_create_one(tmp_path, capsys):
+    db = tmp_path / "candles.db"
+
+    code = cli.main(["indicators", "BTC/USDT", "--db", str(db)])
+
+    assert code == 1
+    assert "no stored candles" in capsys.readouterr().err
+    assert not db.exists()
+
+
+def test_indicators_rejects_unknown_name():
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["indicators", "BTC/USDT", "--indicator", "vwap"])
+
+    assert exit_info.value.code == 2
