@@ -41,8 +41,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.handler(args)
     except (OhlcvLabError, requests.RequestException, sqlite3.Error, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        print(f"error: {_describe_error(error, args.db)}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -113,12 +116,64 @@ def _run_fetch(args: argparse.Namespace) -> int:
         candles = fetch_klines(args.symbol, args.interval, limit=limit)
     else:
         now = int(datetime.now(timezone.utc).timestamp() * 1000)
-        candles = fetch_klines_range(args.symbol, args.interval, args.since, now)
+        candles = _fetch_range_with_progress(args, now)
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(args.db)) as connection:
         upsert_candles(connection, args.symbol, args.interval, candles)
     print(f"stored {len(candles)} candles for {args.symbol} {args.interval}")
     return 0
+
+
+def _fetch_range_with_progress(
+    args: argparse.Namespace, end_time: int
+) -> list[Candle]:
+    """Fetch all candles since args.since, showing progress on a terminal."""
+    printed = False
+
+    def report(count: int, newest: int) -> None:
+        nonlocal printed
+        line = f"\rfetched {count} candles up to {_format_time(newest)}"
+        print(line, end="", file=sys.stderr, flush=True)
+        printed = True
+
+    try:
+        return fetch_klines_range(
+            args.symbol,
+            args.interval,
+            args.since,
+            end_time,
+            # Redirected output should not collect the rewritten progress line.
+            on_progress=report if sys.stderr.isatty() else None,
+        )
+    finally:
+        # End the progress line so that later messages start on their own line.
+        if printed:
+            print(file=sys.stderr)
+
+
+def _describe_error(error: Exception, db: str) -> str:
+    """Turn an exception into a short message for the user."""
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        response = error.response
+        return f"Binance returned HTTP {response.status_code}: {_reason(response)}"
+    # Timeout comes first because a connect timeout is also a ConnectionError.
+    if isinstance(error, requests.Timeout):
+        return "request to Binance timed out"
+    if isinstance(error, requests.ConnectionError):
+        return "could not connect to Binance, check your network connection"
+    if isinstance(error, requests.JSONDecodeError):
+        return "Binance sent a response that is not valid JSON"
+    if isinstance(error, sqlite3.Error):
+        return f"database {db}: {error}"
+    return str(error)
+
+
+def _reason(response: requests.Response) -> str:
+    """Return the message from a Binance error body, or the HTTP reason phrase."""
+    try:
+        return str(response.json()["msg"])
+    except (ValueError, KeyError, TypeError):
+        return str(response.reason)
 
 
 def _run_show(args: argparse.Namespace) -> int:
@@ -222,7 +277,10 @@ def _utc_milliseconds(value: str) -> int:
 
 def _positive_int(value: str) -> int:
     """Parse a command line value as an integer greater than zero."""
-    number = int(value)
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
     if number <= 0:
         raise argparse.ArgumentTypeError(f"must be > 0, got {number}")
     return number

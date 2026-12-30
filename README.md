@@ -36,6 +36,10 @@ ohlcv-lab indicators BTC/USDT --interval 1h --indicator rsi --indicator macd
 
 With `--since`, `fetch` loads every candle from that ISO 8601 date or time up to now, using as many requests as needed. A value without an offset is read as UTC. It cannot be combined with `--limit`.
 
+While `fetch --since` runs in a terminal, a line on stderr shows how many candles have arrived and the open time of the newest one. It is left out when stderr is redirected.
+
+If a command fails because of the network, Binance or the database, it prints one `error:` line on stderr and exits with code 1. For a rejected request the line includes the HTTP status and the message from Binance. Invalid arguments exit with code 2, and stopping a command with Ctrl+C exits with code 130.
+
 `--interval` defaults to `1h`. `--limit` defaults to 500 for `fetch`, which takes at most 1000, and to 20 for `show` and `indicators`. All commands use `data/candles.db` unless `--db` names another file. `python -m ohlcv_lab.cli` works the same way as `ohlcv-lab`.
 
 `indicators` shows the open time, the close and one column per indicator value. Choose indicators with `--indicator`, using the names listed under [Indicators](#indicators). The option can be repeated and defaults to `sma`, `ema` and `rsi`. `sma` and `ema` use a period of 20, `rsi` uses 14, and the others use their function defaults, except that `rolling_volatility` is annualized according to `--interval`. Values are computed from all stored candles before the table is cut to `--limit` rows, and `-` marks a value that is not defined yet.

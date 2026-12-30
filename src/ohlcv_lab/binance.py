@@ -1,5 +1,7 @@
 """Client for the Binance public klines endpoint."""
 
+from collections.abc import Callable
+
 import requests
 
 from ohlcv_lab.exceptions import UnsupportedIntervalError
@@ -56,12 +58,14 @@ def fetch_klines_range(
     start_time: int,
     end_time: int,
     session: requests.Session | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> list[Candle]:
     """Fetch all klines between start_time and end_time, paginating as needed.
 
     Binance caps a single response at MAX_LIMIT candles, so a long time range
     is split into successive requests, each starting right after the last
-    candle of the previous one.
+    candle of the previous one. After each non-empty response, on_progress is
+    called with the number of candles so far and the newest open time.
     """
     step_ms = _interval_to_ms(interval)
     candles: list[Candle] = []
@@ -78,6 +82,8 @@ def fetch_klines_range(
         if not batch:
             break
         candles.extend(batch)
+        if on_progress is not None:
+            on_progress(len(candles), batch[-1].timestamp)
         current_start = batch[-1].timestamp + step_ms
         if len(batch) < MAX_LIMIT:
             break

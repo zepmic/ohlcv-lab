@@ -121,6 +121,29 @@ def test_fetch_klines_range_paginates_across_full_pages():
     assert second_params["startTime"] == last_of_page1 + ONE_HOUR_MS
 
 
+def test_fetch_klines_range_reports_progress_per_page():
+    start = 1699000000000
+    page1 = [_kline_at(start + i * ONE_HOUR_MS) for i in range(MAX_LIMIT)]
+    last_of_page1 = page1[-1][0]
+    page2 = [_kline_at(last_of_page1 + ONE_HOUR_MS)]
+    session = _session_returning_pages([page1, page2])
+    calls = []
+
+    fetch_klines_range(
+        "BTC/USDT",
+        "1h",
+        start,
+        last_of_page1 + ONE_HOUR_MS,
+        session=session,
+        on_progress=lambda count, newest: calls.append((count, newest)),
+    )
+
+    assert calls == [
+        (MAX_LIMIT, last_of_page1),
+        (MAX_LIMIT + 1, last_of_page1 + ONE_HOUR_MS),
+    ]
+
+
 def test_fetch_klines_range_stops_on_short_page():
     start = 1699000000000
     end = start + 100 * ONE_HOUR_MS

@@ -55,13 +55,130 @@ def test_fetch_since_stores_range_up_to_now(tmp_path, since, start_time):
 
 def test_fetch_reports_request_errors(tmp_path, capsys):
     db = tmp_path / "candles.db"
-    error = requests.ConnectionError("offline")
+    error = requests.ConnectionError("HTTPSConnectionPool: max retries exceeded")
     with patch.object(cli, "fetch_klines", side_effect=error):
         code = cli.main(["fetch", "--symbol", "BTC/USDT", "--db", str(db)])
 
     assert code == 1
-    assert "error: offline" in capsys.readouterr().err
+    assert capsys.readouterr().err == (
+        "error: could not connect to Binance, check your network connection\n"
+    )
     assert not db.exists()
+
+
+def _response(status: int, body: bytes, reason: str) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response.reason = reason
+    response._content = body
+    return response
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            requests.HTTPError(
+                response=_response(
+                    400, b'{"code":-1121,"msg":"Invalid symbol."}', "Bad Request"
+                )
+            ),
+            "Binance returned HTTP 400: Invalid symbol.",
+        ),
+        (
+            requests.HTTPError(response=_response(502, b"<html>", "Bad Gateway")),
+            "Binance returned HTTP 502: Bad Gateway",
+        ),
+        (
+            requests.HTTPError(response=_response(503, b"[]", "Service Unavailable")),
+            "Binance returned HTTP 503: Service Unavailable",
+        ),
+        (requests.ConnectTimeout("slow"), "request to Binance timed out"),
+        (requests.ReadTimeout("slow"), "request to Binance timed out"),
+        (
+            requests.JSONDecodeError("Expecting value", "", 0),
+            "Binance sent a response that is not valid JSON",
+        ),
+    ],
+)
+def test_fetch_describes_request_errors(tmp_path, capsys, error, message):
+    db = str(tmp_path / "candles.db")
+    with patch.object(cli, "fetch_klines", side_effect=error):
+        code = cli.main(["fetch", "--symbol", "BTC/USDT", "--db", db])
+
+    assert code == 1
+    assert capsys.readouterr().err == f"error: {message}\n"
+
+
+def test_show_names_the_broken_database(tmp_path, capsys):
+    db = tmp_path / "candles.db"
+    db.write_text("this is not a database " * 10)
+
+    code = cli.main(["show", "BTC/USDT", "--db", str(db)])
+
+    assert code == 1
+    assert capsys.readouterr().err == f"error: database {db}: file is not a database\n"
+
+
+def test_fetch_can_be_interrupted(tmp_path, capsys):
+    db = tmp_path / "candles.db"
+    with patch.object(cli, "fetch_klines", side_effect=KeyboardInterrupt):
+        code = cli.main(["fetch", "--symbol", "BTC/USDT", "--db", str(db)])
+
+    assert code == 130
+    assert capsys.readouterr().err == "interrupted\n"
+    assert not db.exists()
+
+
+@pytest.mark.parametrize(
+    ("is_terminal", "progress"),
+    [
+        (
+            True,
+            "\rfetched 1000 candles up to 1970-01-01 01:00"
+            "\rfetched 1500 candles up to 1970-01-01 02:00\n",
+        ),
+        (False, ""),
+    ],
+)
+def test_fetch_since_shows_progress_only_on_terminal(
+    tmp_path, capsys, is_terminal, progress
+):
+    def fetch(*args, on_progress):
+        if on_progress is not None:
+            on_progress(1000, 3_600_000)
+            on_progress(1500, 7_200_000)
+        return []
+
+    argv = ["fetch", "--symbol", "BTC/USDT", "--since", "1970-01-01"]
+    with patch.object(cli, "fetch_klines_range", side_effect=fetch):
+        with patch.object(cli.sys.stderr, "isatty", return_value=is_terminal):
+            cli.main([*argv, "--db", str(tmp_path / "candles.db")])
+
+    assert capsys.readouterr().err == progress
+
+
+def test_fetch_since_ends_progress_line_before_error(tmp_path, capsys):
+    def fetch(*args, on_progress):
+        on_progress(1000, 3_600_000)
+        raise requests.ReadTimeout("slow")
+
+    argv = ["fetch", "--symbol", "BTC/USDT", "--since", "1970-01-01"]
+    with patch.object(cli, "fetch_klines_range", side_effect=fetch):
+        with patch.object(cli.sys.stderr, "isatty", return_value=True):
+            cli.main([*argv, "--db", str(tmp_path / "candles.db")])
+
+    assert capsys.readouterr().err == (
+        "\rfetched 1000 candles up to 1970-01-01 01:00\n"
+        "error: request to Binance timed out\n"
+    )
+
+
+def test_non_numeric_limit_is_explained(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["show", "BTC/USDT", "--limit", "abc"])
+
+    assert "--limit: not a whole number: 'abc'" in capsys.readouterr().err
 
 
 def test_show_prints_newest_candles(tmp_path, capsys):
